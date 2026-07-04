@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Enya Call — HR Workbase Portal</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  * { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+  body { background:#f1f4f8; }
+  .nav-btn { transition: background .15s ease, color .15s ease; }
+  .nav-btn.active { background:#1e40af; color:#ffffff; font-weight:600; }
+  .nav-btn:not(.active):hover { background:#1e293b; }
+  .page { display:none; }
+  .page.active { display:block; }
+  .card { background:#fff; border-radius:1rem; box-shadow:0 1px 2px rgba(0,0,0,.04), 0 1px 8px rgba(15,23,42,.04); border:1px solid #eef0f3; }
+  .badge { display:inline-block; padding:.2rem .65rem; border-radius:999px; font-size:.75rem; font-weight:600; }
+  .badge-green { background:#dcfce7; color:#166534; }
+  .badge-gray { background:#f1f5f9; color:#475569; }
+  .badge-red { background:#fee2e2; color:#991b1b; }
+  .badge-blue { background:#dbeafe; color:#1e40af; }
+  .badge-yellow { background:#fef3c7; color:#92400e; }
+  .modal-bg { background:rgba(15,23,42,.5); }
+  ::-webkit-scrollbar{width:8px;height:8px}
+  ::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:8px}
+  .fade-in { animation: fadeIn .2s ease; }
+  @keyframes fadeIn { from{opacity:0; transform:translateY(4px)} to{opacity:1; transform:translateY(0)} }
+</style>
+</head>
+<body class="text-slate-900 overflow-hidden" id="mainBody">
+ 
+<div id="loginOverlay" class="fixed inset-0 z-50 bg-[#0f172a] flex items-center justify-center p-4">
+  <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl p-8 border border-slate-100 fade-in">
+    <div class="text-center mb-6">
+      <div class="w-12 h-12 rounded-2xl bg-blue-700 flex items-center justify-center font-bold text-white text-xl mx-auto mb-3">EC</div>
+      <h2 class="text-2xl font-bold text-slate-900">Konzern-Anmeldung</h2>
+      <p class="text-slate-500 text-sm mt-1">HR Workbase Identity Provider</p>
+    </div>
+    
+    <div id="loginError" class="hidden mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs font-medium"></div>
+
+    <form id="loginForm" onsubmit="handleLoginSubmit(event);" class="space-y-4">
+      <div>
+        <label class="text-xs font-semibold text-slate-500 uppercase tracking-wider block mb-1">E-Mail-Adresse</label>
+        <input id="l-email" required type="email" autocomplete="username" class="w-full border border-slate-200 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-slate-50 focus:bg-white transition" placeholder="mitarbeiter@enyacall.de">
+      </div>
+      <div>
+        <label class="text-xs font-semibold text-slate-500 uppercase tracking-wider block mb-1">Passwort</label>
+        <input id="l-password" required type="password" autocomplete="current-password" class="w-full border border-slate-200 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-slate-50 focus:bg-white transition" placeholder="••••••••">
+      </div>
+      <button type="submit" class="w-full bg-blue-700 hover:bg-blue-800 text-white font-semibold py-3 px-4 rounded-xl text-sm transition mt-2 shadow-sm">
+        Sicher anmelden
+      </button>
+    </form>
+    <div class="text-center mt-6 pt-4 border-t border-slate-100">
+      <p class="text-xs text-slate-400">Geschütztes System der Enya Call Logistik GmbH. Zugriffe werden auditiert.</p>
+    </div>
+  </div>
+</div>
+
+<div class="min-h-screen flex opacity-0 transition-opacity duration-300" id="portalContainer">
+ 
+  <aside class="w-72 bg-[#0f172a] text-white p-6 hidden md:flex md:flex-col shrink-0">
+    <div class="flex items-center gap-3 mb-1">
+      <div class="w-10 h-10 rounded-xl bg-blue-700 flex items-center justify-center font-bold text-white">EC</div>
+      <div>
+        <h1 class="text-lg font-bold leading-tight">Enya Call</h1>
+        <p class="text-xs text-slate-400">HR Workbase Portal</p>
+      </div>
+    </div>
+ 
+    <nav class="mt-8 space-y-6 flex-1 overflow-y-auto pr-1">
+      <div>
+        <p class="text-[11px] uppercase tracking-wider text-slate-500 font-semibold px-4 mb-2">Allgemein</p>
+        <div class="space-y-1" id="nav-general"></div>
+      </div>
+      <div>
+        <p class="text-[11px] uppercase tracking-wider text-slate-500 font-semibold px-4 mb-2">Personal</p>
+        <div class="space-y-1" id="nav-personal"></div>
+      </div>
+      <div>
+        <p class="text-[11px] uppercase tracking-wider text-slate-500 font-semibold px-4 mb-2">Prozesse</p>
+        <div class="space-y-1" id="nav-process"></div>
+      </div>
+      <div>
+        <p class="text-[11px] uppercase tracking-wider text-slate-500 font-semibold px-4 mb-2">System</p>
+        <div class="space-y-1" id="nav-system"></div>
+      </div>
+    </nav>
+ 
+    <div class="pt-4 border-t border-slate-800 text-xs text-slate-500">v1.2.0 · Authenticated</div>
+  </aside>
+ 
+  <main class="flex-1 p-4 md:p-6 min-w-0 mb-16 md:mb-0 overflow-y-auto h-screen">
+ 
+    <header class="card p-5 md:p-6 mb-6 flex justify-between items-center gap-4">
+      <div>
+        <h2 id="page-title" class="text-2xl font-bold">Dashboard</h2>
+        <p class="text-slate-500 text-sm" id="page-subtitle">Übersicht aller HR-Aktivitäten</p>
+      </div>
+      <div class="flex items-center gap-3 relative">
+        <button onclick="openModal('registerModal')" class="hidden sm:inline-flex bg-blue-700 hover:bg-blue-800 text-white px-4 py-2.5 rounded-xl font-semibold text-sm transition">+ Neuer Mitarbeiter</button>
+        
+        <button onclick="toggleUserDropdown()" class="w-10 h-10 rounded-full bg-slate-200 hover:bg-slate-300 flex items-center justify-center font-bold text-slate-700 text-sm transition focus:outline-none" id="userMenuBtn">HR</button>
+        
+        <div id="userDropdown" class="hidden absolute right-0 top-12 w-48 bg-white border rounded-xl shadow-lg py-2 z-50 fade-in">
+          <div class="px-4 py-2 border-b text-xs text-slate-500 truncate" id="userDisplayEmail">Anwender</div>
+          <button onclick="handleLogoutClick()" class="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-slate-50 font-medium transition">Abmelden</button>
+        </div>
+      </div>
+    </header>
+ 
+    <section id="page-dashboard" class="page active fade-in">
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6 mb-6">
+        <div class="card p-6 bg-blue-700 !border-blue-700 text-white">
+          <h3 class="text-sm font-medium opacity-80">Mitarbeiter</h3>
+          <p class="text-3xl font-bold mt-2" id="dash-count-emp">0</p>
+          <p class="text-sm mt-2 opacity-80">Gesamt im System</p>
+        </div>
+        <div class="card p-6">
+          <h3 class="text-sm text-slate-500">Offene Tickets</h3>
+          <p class="text-3xl font-bold mt-2" id="dash-count-tickets">0</p>
+          <p class="text-sm text-slate-500 mt-2">Aktuelle Vorgänge</p>
+        </div>
+        <div class="card p-6">
+          <h3 class="text-sm text-slate-500">Bewerbungen</h3>
+          <p class="text-3xl font-bold mt-2" id="dash-count-candidates">0</p>
+          <p class="text-sm text-slate-500 mt-2">In Recruiting Pipeline</p>
+        </div>
+        <div class="card p-6">
+          <h3 class="text-sm text-slate-500">Infrastruktur</h3>
+          <p class="text-3xl font-bold mt-2 text-emerald-600">Verbunden</p>
+          <p class="text-sm text-slate-500 mt-2">Firebase Cloud Live</p>
+        </div>
+      </div>
+ 
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="card p-6">
+          <h3 class="text-lg font-bold mb-4">Zentrale operative To-Dos</h3>
+          <ul class="space-y-3 text-sm">
+            <li class="flex items-center gap-3"><span class="w-5 h-5 rounded-full border-2 border-slate-300 shrink-0"></span>Echtzeit-Synchronisation überprüfen</li>
+            <li class="flex items-center gap-3"><span class="w-5 h-5 rounded-full border-2 border-slate-300 shrink-0"></span>Neue Kandidaten-Interviews prüfen</li>
+            <li class="flex items-center gap-3"><span class="w-5 h-5 rounded-full border-2 border-slate-300 shrink-0"></span>Eingehende HR-Supporttickets klassifizieren</li>
+            <li class="flex items-center gap-3"><span class="w-5 h-5 rounded-full border-2 border-slate-300 shrink-0"></span>Digitale Personalakten auf Vollständigkeit prüfen</li>
+          </ul>
+        </div>
+        <div class="card p-6">
+          <h3 class="text-lg font-bold mb-4">Letzte System-Aktivitäten</h3>
+          <ul class="space-y-4 text-sm" id="dashboardActivities">
+            <li class="text-slate-400 text-center py-4">Verbinde mit Cloud-Server...</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+ 
+    <section id="page-employees" class="page fade-in">
+      <div class="card p-6">
+        <div class="flex flex-col sm:flex-row justify-between sm:items-center gap-3 mb-4">
+          <h3 class="text-xl font-bold">Mitarbeiterstamm</h3>
+          <div class="flex gap-3">
+            <input id="empSearch" oninput="filterEmployeesLocal()" placeholder="Suchen nach Name/Abteilung..." class="border border-slate-200 rounded-xl px-4 py-2 text-sm w-full sm:w-64 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <button onclick="openModal('registerModal')" class="bg-blue-700 hover:bg-blue-800 text-white px-4 py-2 rounded-xl font-semibold text-sm whitespace-nowrap">+ Mitarbeiter</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead>
+              <tr class="border-b text-slate-500">
+                <th class="py-3 pr-2 font-medium">Personal-ID</th>
+                <th class="pr-2 font-medium">Mitarbeiter</th>
+                <th class="pr-2 font-medium">Rolle / Position</th>
+                <th class="pr-2 font-medium">Fachabteilung</th>
+                <th class="pr-2 font-medium">Status</th>
+                <th class="pr-2 font-medium">Standort</th>
+                <th class="font-medium text-right">Aktion</th>
+              </tr>
+            </thead>
+            <tbody id="employeeTableBody">
+              <tr><td colspan="7" class="text-center py-8 text-slate-400">Verbindung zu Firestore wird aufgebaut...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+ 
+    <section id="page-employeeDetail" class="page fade-in">
+      <button onclick="showPage('employees')" class="mb-4 text-sm text-blue-700 hover:text-blue-900 flex items-center gap-1">&larr; Zurück zur Liste</button>
+      <div id="employeeDetailContent" class="space-y-6"></div>
+    </section>
+ 
+    <section id="page-recruiting" class="page fade-in">
+      <div class="flex justify-between items-center mb-4">
+        <div>
+          <h3 class="text-xl font-bold">Bewerbermanagement</h3>
+          <p class="text-slate-500 text-sm" id="recruitingCount">0 aktive Profile im System</p>
+        </div>
+        <button onclick="openModal('candidateModal')" class="bg-blue-700 hover:bg-blue-800 text-white px-4 py-2 rounded-xl font-semibold text-sm">+ Kandidat hinzufügen</button>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4" id="recruitingBoard"></div>
+    </section>
+ 
+    <section id="page-onboarding" class="page fade-in">
+      <div class="card p-6 mb-6">
+        <h3 class="text-xl font-bold mb-1">Onboarding Workflows</h3>
+        <p class="text-slate-500 text-sm mb-4">Mitarbeiter selektieren, um den aktuellen Status der System-Bereitstellungen einzusehen.</p>
+        <select id="onboardSelect" onchange="renderOnboarding()" class="border border-slate-200 rounded-xl px-4 py-2.5 text-sm w-full sm:w-72 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+          <option value="">— Profil wählen —</option>
+        </select>
+      </div>
+      <div id="onboardingBody"></div>
+    </section>
+ 
+    <section id="page-tickets" class="page fade-in">
+      <div class="card p-6">
+        <div class="flex justify-between items-center mb-4">
+          <div>
+            <h3 class="text-xl font-bold">HR Ticket-Zentrale</h3>
+            <p class="text-slate-500 text-sm">Interne Mitarbeiteranfragen</p>
+          </div>
+          <button onclick="openModal('ticketModal')" class="bg-blue-700 hover:bg-blue-800 text-white px-4 py-2 rounded-xl font-semibold text-sm whitespace-nowrap">+ Ticket erstellen</button>
+        </div>
+        <div id="ticketList" class="divide-y divide-slate-100">
+          <p class="text-center py-8 text-slate-400">Synchronisiere Vorfälle...</p>
+        </div>
+      </div>
+    </section>
+ 
+    <section id="page-knowledge" class="page fade-in">
+      <div class="card p-6">
+        <h3 class="text-xl font-bold mb-1">Betriebliche Documentation</h3>
+        <p class="text-slate-500 text-sm mb-4">Zentrales Regelwerk und Standards für Millionenkonzerne</p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" id="knowledgeGrid"></div>
+      </div>
+    </section>
+ 
+    <section id="page-documents" class="page fade-in">
+      <div class="card p-6">
+        <div class="flex justify-between items-center mb-4">
+          <div>
+            <h3 class="text-xl font-bold">Unternehmens-Dokumente</h3>
+            <p class="text-slate-500 text-sm">Globale Vertragsvorlagen und Leitlinien</p>
+          </div>
+          <button onclick="alert('Option für Datei-Upload wird über Cloud Storage geladen.')" class="border border-slate-200 hover:bg-slate-50 px-4 py-2 rounded-xl font-semibold text-sm">Dokument Hochladen</button>
+        </div>
+        <div id="docList" class="divide-y divide-slate-100"></div>
+      </div>
+    </section>
+ 
+    <section id="page-analytics" class="page fade-in">
+      <div class="card p-6">
+        <h3 class="text-lg font-bold mb-2">Live-Systemstatistiken</h3>
+        <p class="text-slate-500 text-sm mb-4">Datensatzauswertung basierend auf aktiven Verzeichnissen in Ihrer Firebase Cloud.</p>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div class="border rounded-xl p-4 bg-slate-50">
+            <span class="text-xs text-slate-400 font-semibold uppercase block">Synchronisierte Profile</span>
+            <span class="text-2xl font-bold text-slate-800" id="analytics-total-count">0 Datensätze</span>
+          </div>
+          <div class="border rounded-xl p-4 bg-slate-50">
+            <span class="text-xs text-slate-400 font-semibold uppercase block">Sicherheitsverschlüsselung</span>
+            <span class="text-2xl font-bold text-emerald-700">AES-256 / SSL Live</span>
+          </div>
+        </div>
+      </div>
+    </section>
+ 
+    <section id="page-settings" class="page fade-in">
+      <div class="card p-6">
+        <h3 class="text-xl font-bold mb-1">Rollenstruktur & Governance</h3>
+        <p class="text-slate-500 text-sm mb-4">Definierte Zugriffsebenen im Konzernportal</p>
+        <div class="space-y-3" id="rolesList"></div>
+      </div>
+    </section>
+ 
+    <section id="page-adminlogs" class="page fade-in">
+      <div class="card p-6">
+        <h3 class="text-xl font-bold mb-4">Echtzeit Audit-Log</h3>
+        <div class="space-y-3 text-sm" id="logsList">
+          <div class="text-slate-400 text-center py-4">Warte auf Datenbank-Events...</div>
+        </div>
+      </div>
+    </section>
+ 
+  </main>
+</div>
+ 
+<div class="md:hidden fixed bottom-0 left-0 right-0 bg-[#0f172a] flex justify-around py-2 z-40 overflow-x-auto" id="mobileNav"></div>
+ 
+<div id="registerModal" class="fixed inset-0 modal-bg hidden items-center justify-center z-50 p-4">
+  <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+    <div class="p-6 border-b flex justify-between items-center sticky top-0 bg-white">
+      <h3 class="text-lg font-bold">Neuen Mitarbeiter anlegen</h3>
+      <button onclick="closeModal('registerModal')" class="text-slate-400 hover:text-slate-700 text-xl leading-none">&times;</button>
+    </div>
+    <form id="registerForm" class="p-6 space-y-4" onsubmit="handleRegisterSubmit(event);">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div><label class="text-xs font-medium text-slate-500">Vorname *</label><input id="f-first" required class="mt-1 w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Vorname"></div>
+        <div><label class="text-xs font-medium text-slate-500">Nachname *</label><input id="f-last" required class="mt-1 w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Nachname"></div>
+        <div><label class="text-xs font-medium text-slate-500">E-Mail *</label><input id="f-email" required type="email" class="mt-1 w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Unternehmens-E-Mail"></div>
+        <div><label class="text-xs font-medium text-slate-500">Telefon</label><input id="f-phone" class="mt-1 w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Direktdurchwahl"></div>
+        <div class="sm:col-span-2"><label class="text-xs font-medium text-slate-500">Adresse</label><input id="f-address" class="mt-1 w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Anschrift"></div>
+        <div>
+          <label class="text-xs font-medium text-slate-500">Abteilung *</label>
+          <select id="f-department" required class="mt-1 w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+            <option value="">Bereich wählen</option>
+            <option>Human Resources</option>
+            <option>Operations</option>
+            <option>Customer Care</option>
+            <option>IT Management</option>
+            <option>Finance & Legal</option>
+          </select>
+        </div>
+        <div><label class="text-xs font-medium text-slate-500">Position *</label><input id="f-position" required class="mt-1 w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Exakte Position"></div>
+        <div><label class="text-xs font-medium text-slate-500">Vertraglicher Beginn</label><input id="f-start" type="date" class="mt-1 w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none"></div>
+        <div><label class="text-xs font-medium text-slate-500">Präsenzstandort</label><input id="f-worklocation" class="mt-1 w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none" value="Office"></div>
+      </div>
+      <div class="flex justify-end gap-3 pt-2">
+        <button type="button" onclick="closeModal('registerModal')" class="px-4 py-2.5 rounded-xl text-sm font-semibold border border-slate-200 hover:bg-slate-50">Abbrechen</button>
+        <button type="submit" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-blue-700 hover:bg-blue-800 text-white">In Cloud Speichern</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="candidateModal" class="fixed inset-0 modal-bg hidden items-center justify-center z-50 p-4">
+  <div class="bg-white rounded-2xl max-w-md w-full p-6">
+    <h3 class="text-lg font-bold mb-4">Neues Bewerberprofil einpflegen</h3>
+    <div class="space-y-3">
+      <input id="c-name" placeholder="Name des Kandidaten" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+      <input id="c-pos" placeholder="Ausschreibung / Position" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+      <select id="c-phase" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+        <option>Vorselektion</option>
+        <option>Interview</option>
+        <option>Angebot</option>
+      </select>
+    </div>
+    <div class="flex justify-end gap-3 mt-4">
+      <button onclick="closeModal('candidateModal')" class="px-4 py-2 border rounded-xl text-sm">Abbrechen</button>
+      <button onclick="submitNewCandidate()" class="px-4 py-2 bg-blue-700 text-white rounded-xl text-sm">Hinzufügen</button>
+    </div>
+  </div>
+</div>
+
+<div id="ticketModal" class="fixed inset-0 modal-bg hidden items-center justify-center z-50 p-4">
+  <div class="bg-white rounded-2xl max-w-md w-full p-6">
+    <h3 class="text-lg font-bold mb-4">Dienstliches Ticket erfassen</h3>
+    <div class="space-y-3">
+      <input id="t-title" placeholder="Betreff / HR-Vorgang" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+      <input id="t-from" placeholder="Mitarbeiter (Antragsteller)" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+      <select id="t-prio" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+        <option>Niedrig</option>
+        <option>Mittel</option>
+        <option>Hoch</option>
+      </select>
+    </div>
+    <div class="flex justify-end gap-3 mt-4">
+      <button onclick="closeModal('ticketModal')" class="px-4 py-2 border rounded-xl text-sm">Abbrechen</button>
+      <button onclick="submitNewTicket()" class="px-4 py-2 bg-blue-700 text-white rounded-xl text-sm">Erstellen</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+  import { getFirestore, collection, addDoc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+  import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyCpoUvHZWkC0RgqwNvMk7QRLLmW-COTUXo",
+    authDomain: "hr-tool-b71f6.firebaseapp.com",
+    projectId: "hr-tool-b71f6",
+    storageBucket: "hr-tool-b71f6.firebasestorage.app",
+    messagingSenderId: "216775891867",
+    appId: "1:216775891867:web:70554f9746aa67484cdf3e",
+    measurementId: "G-KWSYX7BRYE"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+  const auth = getAuth(app);
+
+  let localEmployeesCache = [];
+  let currentUnsubscribeFunctions = [];
+
+  // ---------- FIREBASE AUTH STATE LISTENER ----------
+  onAuthStateChanged(auth, (user) => {
+    const overlay = document.getElementById("loginOverlay");
+    const container = document.getElementById("portalContainer");
+    const body = document.getElementById("mainBody");
+
+    if (user) {
+      // User angemeldet -> Dashboard freischalten
+      overlay.style.display = "none";
+      container.classList.remove("opacity-0");
+      body.classList.remove("overflow-hidden");
+      document.getElementById("userDisplayEmail").innerText = user.email;
+      
+      // Start Realtime Streams
+      startLiveDatabaseSync();
+    } else {
+      // Kein User -> Login erzwingen
+      stopLiveDatabaseSync();
+      overlay.style.display = "flex";
+      container.classList.add("opacity-0");
+      body.classList.add("overflow-hidden");
+    }
+  });
+
+  // Action: Login Absenden
+  window.handleLoginSubmit = async function(e) {
+    e.preventDefault();
+    const errorDiv = document.getElementById("loginError");
+    errorDiv.classList.add("hidden");
+
+    const email = document.getElementById("l-email").value.trim();
+    const password = document.getElementById("l-password").value;
+
+    try {
+      await signInWithEmailAndPassword(auth, email, password);
+      document.getElementById("loginForm").reset();
+    } catch (err) {
+      errorDiv.innerText = "Fehler: Identifikationsprüfung fehlgeschlagen. Bitte Logindaten prüfen.";
+      errorDiv.classList.remove("hidden");
+    }
+  };
+
+  // Action: Abmelden
+  window.handleLogoutClick = async function() {
+    try {
+      await signOut(auth);
+      toggleUserDropdown();
+    } catch (err) {
+      console.error("Logout Fehler", err);
+    }
+  };
+
+  // Live Sync Start/Stop kapseln
+  function startLiveDatabaseSync() {
+    // Falls alte Streams aktiv waren, zuerst kappen
+    stopLiveDatabaseSync();
+
+    const sub1 = onSnapshot(collection(db, "employees"), (snapshot) => {
+      localEmployeesCache = [];
+      snapshot.forEach(doc => { localEmployeesCache.push({ firebaseId: doc.id, ...doc.data() }); });
+      document.getElementById("dash-count-emp").innerText = localEmployeesCache.length;
+      document.getElementById("analytics-total-count").innerText = `${localEmployeesCache.length} Datensätze aktiv`;
+      renderEmployeesUI(localEmployeesCache);
+      updateOnboardSelectUI();
+    });
+
+    const sub2 = onSnapshot(collection(db, "tickets"), (snapshot) => {
+      let ticketList = [];
+      snapshot.forEach(doc => { ticketList.push(doc.data()); });
+      document.getElementById("dash-count-tickets").innerText = ticketList.length;
+      renderTicketsUI(ticketList);
+    });
+
+    const sub3 = onSnapshot(collection(db, "candidates"), (snapshot) => {
+      let candidateList = [];
+      snapshot.forEach(doc => { candidateList.push(doc.data()); });
+      document.getElementById("dash-count-candidates").innerText = candidateList.length;
+      renderRecruitingUI(candidateList);
+    });
+
+    const sub4 = onSnapshot(query(collection(db, "logs"), orderBy("timestamp", "desc")), (snapshot) => {
+      let logList = [];
+      snapshot.forEach(doc => { logList.push(doc.data()); });
+      renderLogsUI(logList);
+    });
+
+    currentUnsubscribeFunctions = [sub1, sub2, sub3, sub4];
+  }
+
+  function stopLiveDatabaseSync() {
+    currentUnsubscribeFunctions.forEach(unsub => unsub());
+    currentUnsubscribeFunctions = [];
+  }
+
+  // ---------- DATA CONTROLLER WRITERS ----------
+  window.handleRegisterSubmit = async function(e) {
+    e.preventDefault();
+    const generatedId = Math.floor(100000 + Math.random() * 900000).toString();
+    const first = document.getElementById("f-first").value.trim();
+    const last = document.getElementById("f-last").value.trim();
+
+    const employeePayload = {
+      id: generatedId, first, last,
+      role: document.getElementById("f-position").value.trim(),
+      department: document.getElementById("f-department").value,
+      status: "Aktiv", location: document.getElementById("f-worklocation").value.trim() || "Office",
+      email: document.getElementById("f-email").value.trim(),
+      phone: document.getElementById("f-phone").value.trim() || "Keine Angabe",
+      address: document.getElementById("f-address").value.trim() || "Keine Angabe",
+      start: document.getElementById("f-start").value || new Date().toISOString().split('T')[0],
+      workLocation: document.getElementById("f-worklocation").value.trim() || "Office",
+      contract: "Vollzeit", hours: "40", salary: "Enterprise-Tarif eingestuft"
+    };
+
+    try {
+      await addDoc(collection(db, "employees"), employeePayload);
+      await addDoc(collection(db, "logs"), {
+        text: `System-Erstellung: Personalakte ${first} ${last} (ID: ${generatedId})`,
+        time: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
+        timestamp: Date.now()
+      });
+      document.getElementById("registerForm").reset();
+      closeModal('registerModal');
+      showPage('employees');
+    } catch (err) {
+      alert("Fehler bei Cloudübertragung: " + err.message);
+    }
+  };
+
+  window.submitNewCandidate = async function() {
+    const name = document.getElementById("c-name").value.trim();
+    const pos = document.getElementById("c-pos").value.trim();
+    const phase = document.getElementById("c-phase").value;
+    if(!name || !pos) return alert("Pflichtfelder fehlen");
+
+    try {
+      await addDoc(collection(db, "candidates"), { name, pos, phase, date: new Date().toLocaleDateString('de-DE') });
+      closeModal('candidateModal');
+    } catch (err) { console.error(err); }
+  };
+
+  window.submitNewTicket = async function() {
+    const title = document.getElementById("t-title").value.trim();
+    const from = document.getElementById("t-from").value.trim();
+    const priority = document.getElementById("t-prio").value;
+    if(!title || !from) return alert("Eingaben unvollständig");
+    const tId = "HR-" + Math.floor(1000 + Math.random() * 9000);
+
+    try {
+      await addDoc(collection(db, "tickets"), { id: tId, title, from, priority, status: "Offen", date: new Date().toLocaleDateString('de-DE') });
+      closeModal('ticketModal');
+    } catch (err) { console.error(err); }
+  };
+
+  window.filterEmployeesLocal = function() {
+    const term = document.getElementById("empSearch").value.toLowerCase();
+    const filtered = localEmployeesCache.filter(e => 
+      `${e.first} ${e.last} ${e.role} ${e.department} ${e.id}`.toLowerCase().includes(term)
+    );
+    renderEmployeesUI(filtered);
+  };
+
+  window.viewEmployeeDetail = function(id) {
+    const e = localEmployeesCache.find(emp => emp.id === id);
+    if(!e) return;
+    showPage('employeeDetail');
+    document.getElementById("page-title").innerText = `${e.first} ${e.last}`;
+    document.getElementById("page-subtitle").innerText = `Interne Personalakte ID: ${e.id}`;
+    document.getElementById("employeeDetailContent").innerHTML = `
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="card p-6 lg:col-span-2 space-y-6">
+          <div>
+            <h4 class="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-3">Stammdaten</h4>
+            <div class="grid grid-cols-2 gap-4 text-sm">
+              <div><p class="text-xs text-slate-400">Vollständiger Name</p><p class="font-medium mt-0.5">${e.first} ${e.last}</p></div>
+              <div><p class="text-xs text-slate-400">Personal-ID</p><p class="font-medium mt-0.5 font-mono">${e.id}</p></div>
+              <div><p class="text-xs text-slate-400">E-Mail</p><p class="font-medium mt-0.5 text-blue-700">${e.email}</p></div>
+              <div><p class="text-xs text-slate-400">Telefon</p><p class="font-medium mt-0.5">${e.phone}</p></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  };
+
+  function renderEmployeesUI(list) {
+    const container = document.getElementById("employeeTableBody");
+    if(list.length === 0) {
+      container.innerHTML = `<tr><td colspan="7" class="text-center py-8 text-slate-400">Keine Datensätze vorhanden.</td></tr>`;
+      return;
+    }
+    container.innerHTML = list.map(e => `
+      <tr class="border-b border-slate-100 hover:bg-slate-50 transition">
+        <td class="py-3 font-mono text-xs text-slate-500">${e.id}</td>
+        <td class="font-semibold text-blue-900">${e.first} ${e.last}</td>
+        <td>${e.role}</td>
+        <td>${e.department}</td>
+        <td><span class="badge badge-green">${e.status}</span></td>
+        <td>${e.location}</td>
+        <td class="text-right"><button onclick="viewEmployeeDetail('${e.id}')" class="text-xs bg-slate-100 text-slate-700 font-semibold px-3 py-1.5 rounded-lg hover:bg-blue-700 hover:text-white transition">Details</button></td>
+      </tr>
+    `).join("");
+  }
+
+  function updateOnboardSelectUI() {
+    const select = document.getElementById("onboardSelect");
+    const current = select.value;
+    select.innerHTML = '<option value="">— Profil wählen —</option>' + localEmployeesCache.map(e => `<option value="${e.id}">${e.first} ${e.last}</option>`).join("");
+    select.value = current;
+  }
+
+  function renderTicketsUI(list) {
+    const container = document.getElementById("ticketList");
+    if(list.length === 0) { container.innerHTML = `<p class="text-center py-8 text-slate-400">Keine offenen Tickets.</p>`; return; }
+    container.innerHTML = list.map(t => `
+      <div class="flex justify-between py-4 text-sm">
+        <div><span class="font-semibold">${t.title}</span> <p class="text-xs text-slate-400">Von: ${t.from}</p></div>
+        <div><span class="badge badge-yellow">${t.status}</span></div>
+      </div>
+    `).join("");
+  }
+
+  function renderRecruitingUI(list) {
+    const container = document.getElementById("recruitingBoard");
+    const phases = ["Vorselektion", "Interview", "Angebot"];
+    container.innerHTML = phases.map(phase => {
+      const filtered = list.filter(c => c.phase === phase);
+      return `
+        <div class="bg-slate-50 border rounded-2xl p-4">
+          <h4 class="font-bold text-sm text-slate-700 mb-2">${phase} (${filtered.length})</h4>
+          <div class="space-y-2">
+            ${filtered.map(c => `<div class="card p-3 bg-white text-xs font-semibold">${c.name}<p class="text-slate-400 font-normal">${c.pos}</p></div>`).join("")}
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function renderLogsUI(list) {
+    const container = document.getElementById("logsList");
+    const dashContainer = document.getElementById("dashboardActivities");
+    if(list.length === 0) return;
+    container.innerHTML = list.slice(0, 10).map(l => `<div class="flex justify-between text-xs border-b pb-1"><span>${l.text}</span><span class="text-slate-400">${l.time}</span></div>`).join("");
+    dashContainer.innerHTML = list.slice(0, 4).map(l => `<li class="flex justify-between text-xs border-b pb-1"><span>${l.text}</span><span class="text-slate-400">${l.time}</span></li>`).join("");
+  }
+</script>
+
+<script>
+  const navigation = [
+    { id: 'dashboard', title: 'Dashboard', cat: 'general' },
+    { id: 'employees', title: 'Mitarbeiter', cat: 'personal' },
+    { id: 'recruiting', title: 'Recruiting', cat: 'process' },
+    { id: 'onboarding', title: 'Onboarding', cat: 'process' },
+    { id: 'tickets', title: 'Ticket-System', cat: 'process' },
+    { id: 'knowledge', title: 'Knowledgebase', cat: 'general' },
+    { id: 'documents', title: 'Dokumente', cat: 'general' },
+    { id: 'analytics', title: 'Analysen & Metriken', cat: 'system' },
+    { id: 'settings', title: 'Rechte & Rollen', cat: 'system' },
+    { id: 'adminlogs', title: 'System-Logs', cat: 'system' }
+  ];
+
+  function buildNav() {
+    const cats = { general: '', personal: '', process: '', system: '' };
+    navigation.forEach(n => {
+      cats[n.cat] += `<button onclick="showPage('${n.id}')" id="btn-${n.id}" class="nav-btn w-full text-left px-4 py-2.5 rounded-xl text-sm text-slate-300"><span>${n.title}</span></button>`;
+    });
+    document.getElementById("nav-general").innerHTML = cats.general;
+    document.getElementById("nav-personal").innerHTML = cats.personal;
+    document.getElementById("nav-process").innerHTML = cats.process;
+    document.getElementById("nav-system").innerHTML = cats.system;
+  }
+
+  window.showPage = function(pageId) {
+    document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+    document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+    const targetPage = document.getElementById("page-" + pageId);
+    if (targetPage) targetPage.classList.add("active");
+    const targetBtn = document.getElementById("btn-" + pageId);
+    if (targetBtn) targetBtn.classList.add("active");
+  };
+
+  window.toggleUserDropdown = function() {
+    const drop = document.getElementById("userDropdown");
+    drop.classList.toggle("hidden");
+  };
+
+  window.openModal = function(id) { document.getElementById(id).classList.replace("hidden", "flex"); };
+  window.closeModal = function(id) { document.getElementById(id).classList.replace("flex", "hidden"); };
+ 
+  window.addEventListener('DOMContentLoaded', () => {
+    buildNav();
+    showPage('dashboard');
+  });
+</script>
+</body>
+</html>
